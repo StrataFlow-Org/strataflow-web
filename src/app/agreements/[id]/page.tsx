@@ -28,6 +28,7 @@ import { STELLAR_CONFIG } from '../../../lib/stellar';
 import { getExplorerTxUrl, getExplorerAccountUrl } from '../../../lib/stellar-network';
 import { apiClient } from '../../../lib/api-client';
 import { DeliverableProofViewer } from '../../../components/DeliverableProofViewer';
+import { MutualCancelModal } from '../../../components/MutualCancelModal';
 
 interface MilestoneDetail {
   index: number;
@@ -80,6 +81,9 @@ export default function AgreementDetailPage() {
   // Submit proof modal state
   const [submittingMilestoneIndex, setSubmittingMilestoneIndex] = useState<number | null>(null);
   const [proofInput, setProofInput] = useState<string>('');
+
+  // Mutual cancel modal state
+  const [isMutualCancelOpen, setIsMutualCancelOpen] = useState<boolean>(false);
 
   // Dispute resolution sliders
   const [disputeClientShare, setDisputeClientShare] = useState<number>(50);
@@ -134,7 +138,8 @@ export default function AgreementDetailPage() {
       );
 
       if (!sim.isSuccess || !sim.assembledTransaction) {
-        throw new Error(sim.error || `Simulation for ${method} failed`);
+        const rawErr = sim.error || `Simulation for ${method} failed`;
+        throw new Error(SorobanTxPipeline.formatContractError(rawErr));
       }
 
       setActionMessage('Requesting wallet signature in Freighter...');
@@ -144,7 +149,8 @@ export default function AgreementDetailPage() {
       const result = await sorobanPipeline.submitAndPoll(signedXdr);
 
       if (result.status !== 'SUCCESS') {
-        throw new Error(result.error || `Failed to finalize ${method} on-chain`);
+        const rawErr = result.error || `Failed to finalize ${method} on-chain`;
+        throw new Error(SorobanTxPipeline.formatContractError(rawErr));
       }
 
       setSuccessTxHash(result.hash);
@@ -232,6 +238,12 @@ export default function AgreementDetailPage() {
     if (!confirm) return;
     const args = SorobanTxPipeline.buildCancelAgreementArgs(onChainId);
     await executeContractCall('cancel_agreement', args);
+  };
+
+  // 7b. Mutual Cancel Agreement (Client or Provider on funded, non-disputed agreement)
+  const handleMutualCancelAgreement = async () => {
+    const args = SorobanTxPipeline.buildCancelAgreementMutualArgs(onChainId);
+    await executeContractCall('cancel_agreement_mutual', args);
   };
 
   // 8. Bump Persistent Storage TTL (Keep Alive)
@@ -589,12 +601,22 @@ export default function AgreementDetailPage() {
                 <span>Need mediation? You can raise a formal dispute for arbiter review.</span>
               </div>
               {(isClient || isProvider) && (
-                <button
-                  onClick={handleRaiseDispute}
-                  className="px-3 py-1.5 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 font-semibold transition"
-                >
-                  Raise Dispute
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => setIsMutualCancelOpen(true)}
+                    disabled={isProcessing}
+                    className="px-3 py-1.5 rounded-lg border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 font-semibold transition disabled:opacity-40"
+                  >
+                    Request mutual cancel
+                  </button>
+                  <button
+                    onClick={handleRaiseDispute}
+                    disabled={isProcessing}
+                    className="px-3 py-1.5 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 font-semibold transition disabled:opacity-40"
+                  >
+                    Raise Dispute
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -749,6 +771,15 @@ export default function AgreementDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Mutual Cancel Agreement Modal */}
+      <MutualCancelModal
+        isOpen={isMutualCancelOpen}
+        onConfirm={() => {
+          void handleMutualCancelAgreement();
+        }}
+        onClose={() => setIsMutualCancelOpen(false)}
+      />
 
       {/* Submit Milestone Proof Modal */}
       {submittingMilestoneIndex !== null && (
