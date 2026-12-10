@@ -75,6 +75,17 @@ export class SorobanTxPipeline {
   }
 
   /**
+   * Extracts and decodes a Soroban Contract error code from an RPC error string
+   */
+  public static formatContractError(rawError: string): string {
+    const match = rawError.match(/Error\(Contract,\s*#(\d+)\)/i);
+    if (match) {
+      return this.decodeErrorCode(Number(match[1]));
+    }
+    return rawError;
+  }
+
+  /**
    * Builds raw contract invocation operation
    */
   public buildInvocation(contractId: string, method: string, args: xdr.ScVal[] = []): xdr.Operation {
@@ -400,6 +411,14 @@ export class SorobanTxPipeline {
    * cancel_agreement(agreement_id: u64)
    */
   public static buildCancelAgreementArgs(agreementId: bigint | string): xdr.ScVal[] {
+    return [this.encodeU64(agreementId)];
+  }
+
+  /**
+   * Prepares arguments for cancel_agreement_mutual contract invocation:
+   * cancel_agreement_mutual(agreement_id: u64)
+   */
+  public static buildCancelAgreementMutualArgs(agreementId: bigint | string): xdr.ScVal[] {
     return [this.encodeU64(agreementId)];
   }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Keypair, scValToNative } from '@stellar/stellar-sdk';
 import { SorobanTxPipeline } from '../src/lib/soroban-tx.js';
 
 test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
@@ -43,6 +43,23 @@ test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
   await t.test('builds valid resolve_dispute ScVal arguments', () => {
     const args = SorobanTxPipeline.buildResolveDisputeArgs(101n, 600000000n, 400000000n);
     assert.strictEqual(args.length, 3);
+  });
+
+  await t.test('builds valid cancel_agreement_mutual ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildCancelAgreementMutualArgs(101n);
+    assert.strictEqual(args.length, 1);
+    assert.strictEqual(scValToNative(args[0]), 101n);
+  });
+
+  await t.test('surfaces contract error codes via decodeErrorCode in formatContractError', () => {
+    assert.strictEqual(
+      SorobanTxPipeline.formatContractError('HostError: Error(Contract, #6)'),
+      SorobanTxPipeline.decodeErrorCode(6)
+    );
+    assert.strictEqual(
+      SorobanTxPipeline.formatContractError('Network timeout'),
+      'Network timeout'
+    );
   });
 
   await t.test('builds valid bump_agreement_ttl ScVal arguments', () => {
