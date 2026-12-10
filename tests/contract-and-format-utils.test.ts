@@ -13,7 +13,7 @@ import { StatusStyles } from '../src/lib/status-styles';
 import { OptimisticStateContainer } from '../src/lib/optimistic-state';
 import { ProgressCalculator } from '../src/lib/progress-calc';
 
-describe('Batch 12 Codebase & Engineering Tests', () => {
+describe('Contract Builder, Formatting & State Utility Tests', () => {
   it('TypedContractBuilder: builds valid ScVal parameters', () => {
     const args = TypedContractBuilder.buildReleaseArgs(1, 0);
     assert.equal(args.length, 2);

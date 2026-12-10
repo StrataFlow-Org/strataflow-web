@@ -7,7 +7,7 @@ import { WalletGuard } from '../src/lib/wallet-guard';
 import { RpcWhitelist } from '../src/lib/rpc-whitelist';
 import { WalletRetryHandler } from '../src/lib/wallet-retry';
 
-describe('Batch 9 Security & Infrastructure Tests', () => {
+describe('Security & Infrastructure Utilities Tests', () => {
   it('ClientNonceGenerator: produces valid hex nonces', () => {
     const nonce = ClientNonceGenerator.generateNonce(16);
     assert.equal(nonce.length, 32);

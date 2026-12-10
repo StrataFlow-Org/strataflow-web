@@ -9,7 +9,7 @@ import { isValidSha256Hex, isValidIpfsCid } from '../src/lib/security/hashVerifi
 import { SecurityBadge } from '../src/components/SecurityBadge';
 import { SecurityChecklistDrawer } from '../src/components/SecurityChecklistDrawer';
 
-describe('Batch 16 Security & Data Protection Tests', () => {
+describe('Data Protection, URI Validation & Hash Verification Tests', () => {
   it('clientSecretMasker: masks sensitive strings and objects', () => {
     assert.equal(maskSecret('SDF_SECRET_KEY_12345'), 'SDF_...2345');
     const obj = { secretToken: '1234567890', username: 'alice' };
