@@ -28,6 +28,7 @@ import { STELLAR_CONFIG } from '../../../lib/stellar';
 import { getExplorerTxUrl, getExplorerAccountUrl } from '../../../lib/stellar-network';
 import { apiClient } from '../../../lib/api-client';
 import { DeliverableProofViewer } from '../../../components/DeliverableProofViewer';
+import { ArbiterReassignModal } from '../../../components/ArbiterReassignModal';
 
 interface MilestoneDetail {
   index: number;
@@ -85,6 +86,9 @@ export default function AgreementDetailPage() {
   const [disputeClientShare, setDisputeClientShare] = useState<number>(50);
   const [verdictProofInput, setVerdictProofInput] = useState<string>('');
 
+  // Reassign arbiter modal state
+  const [isReassignArbiterOpen, setIsReassignArbiterOpen] = useState<boolean>(false);
+
   const fetchAgreement = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
@@ -134,7 +138,8 @@ export default function AgreementDetailPage() {
       );
 
       if (!sim.isSuccess || !sim.assembledTransaction) {
-        throw new Error(sim.error || `Simulation for ${method} failed`);
+        const rawErr = sim.error || `Simulation for ${method} failed`;
+        throw new Error(SorobanTxPipeline.formatContractError(rawErr));
       }
 
       setActionMessage('Requesting wallet signature in Freighter...');
@@ -238,6 +243,12 @@ export default function AgreementDetailPage() {
   const handleBumpTtl = async () => {
     const args = SorobanTxPipeline.buildBumpAgreementTtlArgs(onChainId);
     await executeContractCall('bump_agreement_ttl', args);
+  };
+
+  // 8b. Reassign Arbiter (Client & Provider authorized)
+  const handleReassignArbiter = async (newArbiter: string) => {
+    const args = SorobanTxPipeline.buildReassignArbiterArgs(onChainId, newArbiter);
+    await executeContractCall('reassign_arbiter', args);
   };
 
   // 9. Resolve Dispute Timeout (Client recovery if arbiter inactive)
@@ -482,7 +493,7 @@ export default function AgreementDetailPage() {
           On-Chain Event Stream
         </button>
 
-        {(isArbiter || agreement.status === 'DISPUTED') && (
+        {(isArbiter || isClient || isProvider || agreement.status === 'DISPUTED') && (
           <button
             onClick={() => setActiveTab('ARBITRATION')}
             className={`pb-3 transition relative flex items-center gap-1.5 ${
@@ -729,6 +740,26 @@ export default function AgreementDetailPage() {
               </p>
             )}
 
+            {(isClient || isProvider) && (agreement.status === 'CREATED' || agreement.status === 'FUNDED') && (
+              <div className="mt-6 pt-4 border-t border-slate-800">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                  Arbiter Management
+                </h4>
+                <p className="text-xs text-slate-400 mb-3">
+                  Current arbiter:{' '}
+                  <span className="font-mono text-slate-200">{truncateAddress(agreement.arbiterAddress, 6)}</span>.
+                  Authorized parties may propose a replacement arbiter address on-chain.
+                </p>
+                <button
+                  onClick={() => setIsReassignArbiterOpen(true)}
+                  disabled={isProcessing}
+                  className="px-4 py-2 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-300 hover:bg-blue-600/30 text-xs font-semibold transition disabled:opacity-40"
+                >
+                  Reassign Arbiter
+                </button>
+              </div>
+            )}
+
             {isClient && agreement.status === 'DISPUTED' && (
               <div className="mt-6 pt-4 border-t border-slate-800">
                 <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
@@ -749,6 +780,19 @@ export default function AgreementDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Reassign Arbiter Modal */}
+      <ArbiterReassignModal
+        isOpen={isReassignArbiterOpen}
+        currentArbiter={agreement.arbiterAddress}
+        clientAddress={agreement.clientAddress}
+        providerAddress={agreement.providerAddress}
+        isSubmitting={isProcessing}
+        onReassign={(newArbiter) => {
+          void handleReassignArbiter(newArbiter);
+        }}
+        onClose={() => setIsReassignArbiterOpen(false)}
+      />
 
       {/* Submit Milestone Proof Modal */}
       {submittingMilestoneIndex !== null && (

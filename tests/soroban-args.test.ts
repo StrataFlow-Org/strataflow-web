@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Keypair, scValToNative } from '@stellar/stellar-sdk';
+import { validateNewArbiterAddress } from '../src/components/ArbiterReassignModal.js';
 import { SorobanTxPipeline } from '../src/lib/soroban-tx.js';
 
 test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
@@ -53,6 +54,32 @@ test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
   await t.test('builds valid resolve_dispute_timeout ScVal arguments', () => {
     const args = SorobanTxPipeline.buildResolveDisputeTimeoutArgs(101n);
     assert.strictEqual(args.length, 1);
+  });
+
+  await t.test('builds valid reassign_arbiter ScVal arguments', () => {
+    const nextArbiter = Keypair.random().publicKey();
+    const args = SorobanTxPipeline.buildReassignArbiterArgs(101n, nextArbiter);
+    assert.strictEqual(args.length, 2);
+    assert.strictEqual(scValToNative(args[0]), 101n);
+    assert.strictEqual(scValToNative(args[1]), nextArbiter);
+  });
+
+  await t.test('validates new arbiter address and blocks same arbiter client-side', () => {
+    const nextArbiter = Keypair.random().publicKey();
+    assert.strictEqual(validateNewArbiterAddress(nextArbiter, arbiter, client, provider), null);
+    assert.ok(validateNewArbiterAddress('INVALID_ADDR', arbiter, client, provider));
+    assert.match(
+      validateNewArbiterAddress(arbiter, arbiter, client, provider) || '',
+      /differ from the current arbiter/i
+    );
+    assert.match(
+      validateNewArbiterAddress(client, arbiter, client, provider) || '',
+      /cannot be the agreement client/i
+    );
+    assert.match(
+      validateNewArbiterAddress(provider, arbiter, client, provider) || '',
+      /cannot be the agreement provider/i
+    );
   });
 
   await t.test('builds valid resolve_dispute_with_verdict ScVal arguments', () => {
