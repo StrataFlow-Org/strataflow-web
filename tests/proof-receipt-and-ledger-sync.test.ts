@@ -13,7 +13,7 @@ import { MultiSigApprovalTracker } from '../src/components/MultiSigApprovalTrack
 import { SessionHeartbeatIndicator } from '../src/components/SessionHeartbeatIndicator';
 import { LedgerSyncStatusPill } from '../src/components/LedgerSyncStatusPill';
 
-describe('Batch 18 Security, UX & Data Protection Final Tests', () => {
+describe('Proof Integrity, Tamper-Evident Receipts & Ledger Sync Tests', () => {
   it('proofIntegrityChecker: validates matching deliverable hashes', () => {
     assert.equal(compareProofHashes('ipfs://bafy12345', 'bafy12345'), true);
     assert.equal(compareProofHashes('hashA', 'hashB'), false);

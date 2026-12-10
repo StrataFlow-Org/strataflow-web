@@ -7,7 +7,7 @@ import { DisputeSummaryCard } from '../src/components/DisputeSummaryCard';
 import { ProtocolFeeBanner } from '../src/components/ProtocolFeeBanner';
 import { UserRoleTag } from '../src/components/UserRoleTag';
 
-describe('Batch 14 Frontend Component Tests', () => {
+describe('Agreement Card, Filters & Dispute Summary Tests', () => {
   it('AgreementFilterPills: renders filter options', () => {
     const el = React.createElement(AgreementFilterPills, {
       selected: 'ALL',

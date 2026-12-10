@@ -6,7 +6,7 @@ import { CreationStepper } from '../src/components/CreationStepper';
 import { DisputeCountdownBadge } from '../src/components/DisputeCountdownBadge';
 import { MilestoneBreakdownWidget } from '../src/components/MilestoneBreakdownWidget';
 
-describe('Batch 13 Frontend Component Tests', () => {
+describe('Wallet & Milestone Widget Component Tests', () => {
   it('WalletStateBadge: renders correctly for disconnected state', () => {
     const el = React.createElement(WalletStateBadge, { connected: false });
     assert.equal(typeof el, 'object');

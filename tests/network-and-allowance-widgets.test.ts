@@ -8,7 +8,7 @@ import { MultiMilestoneProgress } from '../src/components/MultiMilestoneProgress
 import { RecipientVerificationBadge } from '../src/components/RecipientVerificationBadge';
 import { ContractVersionBadge } from '../src/components/ContractVersionBadge';
 
-describe('Batch 15 Frontend Component Tests', () => {
+describe('Network Switcher, Allowance & Verification Widget Tests', () => {
   it('WalletNetworkSwitcher: renders network badge', () => {
     const el = React.createElement(WalletNetworkSwitcher, {
       currentNetwork: 'TESTNET',

@@ -9,7 +9,7 @@ import { CompactAgreementRow } from '../src/components/CompactAgreementRow';
 import { AgreementShareCard } from '../src/components/AgreementShareCard';
 import { ErrorRecoveryView } from '../src/components/ErrorRecoveryView';
 
-describe('Batch 17 UX & Accessibility Tests', () => {
+describe('UX Feedback, Accessibility & Recovery Component Tests', () => {
   it('HighContrastToggle: renders toggle element', () => {
     const el = React.createElement(HighContrastToggle);
     assert.equal(typeof el, 'object');
