@@ -75,6 +75,17 @@ export class SorobanTxPipeline {
   }
 
   /**
+   * Extracts and decodes a Soroban Contract error code from an RPC error string
+   */
+  public static formatContractError(rawError: string): string {
+    const match = rawError.match(/Error\(Contract,\s*#(\d+)\)/i);
+    if (match) {
+      return this.decodeErrorCode(Number(match[1]));
+    }
+    return rawError;
+  }
+
+  /**
    * Builds raw contract invocation operation
    */
   public buildInvocation(contractId: string, method: string, args: xdr.ScVal[] = []): xdr.Operation {
@@ -417,6 +428,17 @@ export class SorobanTxPipeline {
    */
   public static buildResolveDisputeTimeoutArgs(agreementId: bigint | string): xdr.ScVal[] {
     return [this.encodeU64(agreementId)];
+  }
+
+  /**
+   * Prepares arguments for reassign_arbiter contract invocation:
+   * reassign_arbiter(agreement_id: u64, new_arbiter: Address)
+   */
+  public static buildReassignArbiterArgs(
+    agreementId: bigint | string,
+    newArbiter: string
+  ): xdr.ScVal[] {
+    return [this.encodeU64(agreementId), this.encodeAddress(newArbiter)];
   }
 
   /**
