@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Keypair, scValToNative } from '@stellar/stellar-sdk';
 import { SorobanTxPipeline } from '../src/lib/soroban-tx.js';
 
 test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
@@ -38,6 +38,21 @@ test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
   await t.test('builds valid release_milestone ScVal arguments', () => {
     const args = SorobanTxPipeline.buildReleaseMilestoneArgs(101n, 0);
     assert.strictEqual(args.length, 2);
+  });
+
+  await t.test('builds valid reject_milestone ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildRejectMilestoneArgs(101n, 2, 'bafybeirejectfeedback123');
+    assert.strictEqual(args.length, 3);
+    assert.strictEqual(scValToNative(args[0]), 101n);
+    assert.strictEqual(scValToNative(args[1]), 2);
+    assert.strictEqual(scValToNative(args[2]), 'bafybeirejectfeedback123');
+  });
+
+  await t.test('builds valid get_milestone_rejection_count ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildGetMilestoneRejectionCountArgs(101n, 1);
+    assert.strictEqual(args.length, 2);
+    assert.strictEqual(scValToNative(args[0]), 101n);
+    assert.strictEqual(scValToNative(args[1]), 1);
   });
 
   await t.test('builds valid resolve_dispute ScVal arguments', () => {

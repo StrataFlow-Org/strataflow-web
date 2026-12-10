@@ -75,6 +75,17 @@ export class SorobanTxPipeline {
   }
 
   /**
+   * Extracts and decodes a Soroban Contract error code from an RPC error string
+   */
+  public static formatContractError(rawError: string): string {
+    const match = rawError.match(/Error\(Contract,\s*#(\d+)\)/i);
+    if (match) {
+      return this.decodeErrorCode(Number(match[1]));
+    }
+    return rawError;
+  }
+
+  /**
    * Builds raw contract invocation operation
    */
   public buildInvocation(contractId: string, method: string, args: xdr.ScVal[] = []): xdr.Operation {
@@ -343,6 +354,36 @@ export class SorobanTxPipeline {
    * release_milestone(agreement_id: u64, milestone_idx: u32)
    */
   public static buildReleaseMilestoneArgs(
+    agreementId: bigint | string,
+    milestoneIndex: number
+  ): xdr.ScVal[] {
+    return [
+      this.encodeU64(agreementId),
+      nativeToScVal(milestoneIndex, { type: 'u32' }),
+    ];
+  }
+
+  /**
+   * Prepares arguments for reject_milestone contract invocation:
+   * reject_milestone(agreement_id: u64, milestone_idx: u32, feedback_hash: String)
+   */
+  public static buildRejectMilestoneArgs(
+    agreementId: bigint | string,
+    milestoneIndex: number,
+    feedbackHash: string
+  ): xdr.ScVal[] {
+    return [
+      this.encodeU64(agreementId),
+      nativeToScVal(milestoneIndex, { type: 'u32' }),
+      this.encodeString(feedbackHash),
+    ];
+  }
+
+  /**
+   * Prepares arguments for get_milestone_rejection_count contract invocation:
+   * get_milestone_rejection_count(agreement_id: u64, milestone_idx: u32) -> u32
+   */
+  public static buildGetMilestoneRejectionCountArgs(
     agreementId: bigint | string,
     milestoneIndex: number
   ): xdr.ScVal[] {
