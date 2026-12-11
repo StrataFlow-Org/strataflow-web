@@ -353,6 +353,16 @@ export class SorobanTxPipeline {
   }
 
   /**
+   * Prepares arguments for cancel_agreement_mutual contract invocation:
+   * cancel_agreement_mutual(agreement_id: u64)
+   * NOTE: the contract requires authorization from BOTH client and provider;
+   * this builder only prepares the arguments.
+   */
+  public static buildCancelAgreementMutualArgs(agreementId: bigint | string): xdr.ScVal[] {
+    return [this.encodeU64(agreementId)];
+  }
+
+  /**
    * Prepares arguments for raise_dispute contract invocation:
    * raise_dispute(agreement_id: u64, milestone_idx: u32, caller: Address)
    */

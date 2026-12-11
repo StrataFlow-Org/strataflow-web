@@ -28,6 +28,7 @@ import { STELLAR_CONFIG } from '../../../lib/stellar';
 import { getExplorerTxUrl, getExplorerAccountUrl } from '../../../lib/stellar-network';
 import { apiClient } from '../../../lib/api-client';
 import { DeliverableProofViewer } from '../../../components/DeliverableProofViewer';
+import { MutualCancelModal } from '../../../components/MutualCancelModal';
 
 interface MilestoneDetail {
   index: number;
@@ -80,6 +81,7 @@ export default function AgreementDetailPage() {
   // Submit proof modal state
   const [submittingMilestoneIndex, setSubmittingMilestoneIndex] = useState<number | null>(null);
   const [proofInput, setProofInput] = useState<string>('');
+  const [showMutualCancel, setShowMutualCancel] = useState<boolean>(false);
 
   // Dispute resolution sliders
   const [disputeClientShare, setDisputeClientShare] = useState<number>(50);
@@ -186,6 +188,12 @@ export default function AgreementDetailPage() {
   const handleReleaseMilestone = async (milestoneIndex: number) => {
     const args = SorobanTxPipeline.buildReleaseMilestoneArgs(onChainId, milestoneIndex);
     await executeContractCall('release_milestone', args);
+  };
+  // Mutual Cancellation (contract requires BOTH client and provider signatures)
+  const handleMutualCancel = async () => {
+    const args = SorobanTxPipeline.buildCancelAgreementMutualArgs(onChainId);
+    await executeContractCall('cancel_agreement_mutual', args);
+    setShowMutualCancel(false);
   };
 
   // 4. Raise Dispute (Client or Provider)
@@ -333,6 +341,15 @@ export default function AgreementDetailPage() {
               >
                 <Coins className="w-4 h-4" />
                 <span>Fund Escrow ({totalValue} XLM)</span>
+              </button>
+            )}
+            {agreement.status === 'FUNDED' && (isClient || isProvider) && (
+              <button
+                onClick={() => setShowMutualCancel(true)}
+                disabled={isProcessing}
+                className="px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold hover:bg-rose-500/20 transition"
+              >
+                Mutual Cancellation
               </button>
             )}
             {agreement.status === 'CREATED' && isClient && (
@@ -749,6 +766,13 @@ export default function AgreementDetailPage() {
           </div>
         </div>
       )}
+
+            {/* Mutual Cancellation Modal */}
+      <MutualCancelModal
+        isOpen={showMutualCancel}
+        onConfirm={handleMutualCancel}
+        onClose={() => setShowMutualCancel(false)}
+      />
 
       {/* Submit Milestone Proof Modal */}
       {submittingMilestoneIndex !== null && (

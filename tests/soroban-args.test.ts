@@ -64,4 +64,9 @@ test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
     );
     assert.strictEqual(args.length, 4);
   });
+  await t.test('builds valid cancel_agreement_mutual ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildCancelAgreementMutualArgs(101n);
+    assert.strictEqual(args.length, 1);
+  });
+
 });
