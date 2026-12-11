@@ -64,4 +64,9 @@ test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
     );
     assert.strictEqual(args.length, 4);
   });
+  await t.test('builds valid reassign_arbiter ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildReassignArbiterArgs(101n, arbiter);
+    assert.strictEqual(args.length, 2);
+  });
+
 });

@@ -21,13 +21,14 @@ import {
 } from 'lucide-react';
 import { useWallet } from '../../../context/WalletContext';
 import { useToast } from '../../../context/ToastContext';
-import { truncateAddress } from '../../../lib/stellar';
+import { truncateAddress, isValidStellarAddress } from '../../../lib/stellar';
 import { formatCurrencyAmount, stroopsToXlm, xlmToStroops } from '../../../lib/account-balance';
 import { SorobanTxPipeline, sorobanPipeline } from '../../../lib/soroban-tx';
 import { STELLAR_CONFIG } from '../../../lib/stellar';
 import { getExplorerTxUrl, getExplorerAccountUrl } from '../../../lib/stellar-network';
 import { apiClient } from '../../../lib/api-client';
 import { DeliverableProofViewer } from '../../../components/DeliverableProofViewer';
+import { ArbiterReassignModal } from '../../../components/ArbiterReassignModal';
 
 interface MilestoneDetail {
   index: number;
@@ -80,6 +81,7 @@ export default function AgreementDetailPage() {
   // Submit proof modal state
   const [submittingMilestoneIndex, setSubmittingMilestoneIndex] = useState<number | null>(null);
   const [proofInput, setProofInput] = useState<string>('');
+  const [showReassignArbiter, setShowReassignArbiter] = useState<boolean>(false);
 
   // Dispute resolution sliders
   const [disputeClientShare, setDisputeClientShare] = useState<number>(50);
@@ -186,6 +188,26 @@ export default function AgreementDetailPage() {
   const handleReleaseMilestone = async (milestoneIndex: number) => {
     const args = SorobanTxPipeline.buildReleaseMilestoneArgs(onChainId, milestoneIndex);
     await executeContractCall('release_milestone', args);
+  };
+  // Reassign Arbiter (contract guards: new arbiter must differ from current arbiter, client, and provider)
+  const handleReassignArbiter = async (newArbiter: string) => {
+    const candidate = newArbiter.trim();
+    if (!isValidStellarAddress(candidate)) {
+      setErrorMessage('Enter a valid Stellar G... address for the new arbiter.');
+      return;
+    }
+    if (
+      agreement &&
+      (candidate === agreement.arbiterAddress ||
+        candidate === agreement.clientAddress ||
+        candidate === agreement.providerAddress)
+    ) {
+      setErrorMessage('New arbiter cannot be the current arbiter, the client, or the provider.');
+      return;
+    }
+    const args = SorobanTxPipeline.buildReassignArbiterArgs(onChainId, candidate);
+    await executeContractCall('reassign_arbiter', args);
+    setShowReassignArbiter(false);
   };
 
   // 4. Raise Dispute (Client or Provider)
@@ -581,7 +603,19 @@ export default function AgreementDetailPage() {
             );
           })}
 
-          {/* Emergency / Dispute Bar */}
+                {isArbiter && agreement.status !== 'COMPLETED' && agreement.status !== 'CANCELLED' && (
+        <div className="mt-4 flex justify-end">
+          <button
+            onClick={() => setShowReassignArbiter(true)}
+            disabled={isProcessing}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold shadow transition"
+          >
+            <span>Reassign Arbiter</span>
+          </button>
+        </div>
+      )}
+
+      {/* Emergency / Dispute Bar */}
           {agreement.status === 'FUNDED' && (
             <div className="mt-8 p-4 rounded-xl border border-slate-800 bg-slate-900/30 flex items-center justify-between text-xs text-slate-400">
               <div className="flex items-center gap-2">
@@ -749,6 +783,13 @@ export default function AgreementDetailPage() {
           </div>
         </div>
       )}
+
+            {/* Reassign Arbiter Modal */}
+      <ArbiterReassignModal
+        isOpen={showReassignArbiter}
+        onReassign={handleReassignArbiter}
+        onClose={() => setShowReassignArbiter(false)}
+      />
 
       {/* Submit Milestone Proof Modal */}
       {submittingMilestoneIndex !== null && (

@@ -353,6 +353,17 @@ export class SorobanTxPipeline {
   }
 
   /**
+   * Prepares arguments for reassign_arbiter contract invocation:
+   * reassign_arbiter(agreement_id: u64, new_arbiter: Address)
+   */
+  public static buildReassignArbiterArgs(
+    agreementId: bigint | string,
+    newArbiter: string
+  ): xdr.ScVal[] {
+    return [this.encodeU64(agreementId), this.encodeAddress(newArbiter)];
+  }
+
+  /**
    * Prepares arguments for raise_dispute contract invocation:
    * raise_dispute(agreement_id: u64, milestone_idx: u32, caller: Address)
    */
