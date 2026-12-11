@@ -28,6 +28,7 @@ import { STELLAR_CONFIG } from '../../../lib/stellar';
 import { getExplorerTxUrl, getExplorerAccountUrl } from '../../../lib/stellar-network';
 import { apiClient } from '../../../lib/api-client';
 import { DeliverableProofViewer } from '../../../components/DeliverableProofViewer';
+import { MilestoneRejectionModal } from '../../../components/MilestoneRejectionModal';
 
 interface MilestoneDetail {
   index: number;
@@ -80,6 +81,8 @@ export default function AgreementDetailPage() {
   // Submit proof modal state
   const [submittingMilestoneIndex, setSubmittingMilestoneIndex] = useState<number | null>(null);
   const [proofInput, setProofInput] = useState<string>('');
+  const [rejectingMilestoneIndex, setRejectingMilestoneIndex] = useState<number | null>(null);
+  const [rejectionCounts, setRejectionCounts] = useState<Record<number, number>>({});
 
   // Dispute resolution sliders
   const [disputeClientShare, setDisputeClientShare] = useState<number>(50);
@@ -107,6 +110,32 @@ export default function AgreementDetailPage() {
   useEffect(() => {
     fetchAgreement();
   }, [fetchAgreement]);
+  useEffect(() => {
+    if (!address || !agreement) return;
+    let cancelled = false;
+    (async () => {
+      const counts: Record<number, number> = {};
+      for (const milestone of agreement.milestones) {
+        try {
+          const sim: any = await sorobanPipeline.simulateTransaction(
+            address,
+            STELLAR_CONFIG.contractId,
+            'get_milestone_rejection_count',
+            SorobanTxPipeline.buildGetMilestoneRejectionCountArgs(onChainId, milestone.index)
+          );
+          const raw = sim?.result ?? sim?.returnValue;
+          const n = Number(raw);
+          if (!cancelled && Number.isFinite(n) && n > 0) counts[milestone.index] = n;
+        } catch {
+          // Best-effort read; ignore simulation failures.
+        }
+      }
+      if (!cancelled) setRejectionCounts(counts);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [address, agreement, onChainId]);
 
   // Roles determination
   const isClient = !!address && agreement?.clientAddress === address;
@@ -187,8 +216,21 @@ export default function AgreementDetailPage() {
     const args = SorobanTxPipeline.buildReleaseMilestoneArgs(onChainId, milestoneIndex);
     await executeContractCall('release_milestone', args);
   };
+  // Reject Milestone (Client only, milestone must be SUBMITTED)
+  const handleRejectMilestone = async (reason: string) => {
+    if (rejectingMilestoneIndex === null) return;
+    const feedbackHash = reason.trim();
+    if (!feedbackHash) return;
+    const args = SorobanTxPipeline.buildRejectMilestoneArgs(
+      onChainId,
+      rejectingMilestoneIndex,
+      feedbackHash
+    );
+    await executeContractCall('reject_milestone', args);
+    setRejectingMilestoneIndex(null);
+  };
 
-  // 4. Raise Dispute (Client or Provider)
+  // 5. Raise Dispute (Client or Provider)
   const handleRaiseDispute = async () => {
     if (!address) return;
     const confirm = window.confirm(
@@ -504,6 +546,7 @@ export default function AgreementDetailPage() {
             const mAmount = formatCurrencyAmount(stroopsToXlm(m.amount), 2);
             const canSubmit = isProvider && agreement.status === 'FUNDED' && m.status === 'PENDING';
             const canApprove = isClient && agreement.status === 'FUNDED' && m.status === 'SUBMITTED';
+            const canReject = canApprove;
 
             return (
               <div
@@ -563,6 +606,22 @@ export default function AgreementDetailPage() {
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Submit Proof</span>
+                    </button>
+                  )}
+
+                                    {(rejectionCounts[m.index] ?? 0) > 0 && (
+                    <span className="flex items-center px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-300 text-xs font-semibold">
+                      Rejected ×{rejectionCounts[m.index]}
+                    </span>
+                  )}
+
+                  {canReject && (
+                    <button
+                      onClick={() => setRejectingMilestoneIndex(m.index)}
+                      disabled={isProcessing}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow transition"
+                    >
+                      <span>Reject Milestone</span>
                     </button>
                   )}
 
@@ -749,6 +808,19 @@ export default function AgreementDetailPage() {
           </div>
         </div>
       )}
+
+            {/* Reject Milestone Modal */}
+      <MilestoneRejectionModal
+        isOpen={rejectingMilestoneIndex !== null}
+        milestoneTitle={
+          rejectingMilestoneIndex !== null
+            ? agreement?.milestones.find((m) => m.index === rejectingMilestoneIndex)?.description ||
+              `Milestone ${rejectingMilestoneIndex + 1}`
+            : ''
+        }
+        onReject={handleRejectMilestone}
+        onClose={() => setRejectingMilestoneIndex(null)}
+      />
 
       {/* Submit Milestone Proof Modal */}
       {submittingMilestoneIndex !== null && (

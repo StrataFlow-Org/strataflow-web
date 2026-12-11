@@ -353,6 +353,36 @@ export class SorobanTxPipeline {
   }
 
   /**
+   * Prepares arguments for reject_milestone contract invocation:
+   * reject_milestone(agreement_id: u64, milestone_idx: u32, feedback_hash: String)
+   */
+  public static buildRejectMilestoneArgs(
+    agreementId: bigint | string,
+    milestoneIndex: number,
+    feedbackHash: string
+  ): xdr.ScVal[] {
+    return [
+      this.encodeU64(agreementId),
+      nativeToScVal(milestoneIndex, { type: 'u32' }),
+      this.encodeString(feedbackHash),
+    ];
+  }
+
+  /**
+   * Prepares arguments for get_milestone_rejection_count contract invocation:
+   * get_milestone_rejection_count(agreement_id: u64, milestone_idx: u32)
+   */
+  public static buildGetMilestoneRejectionCountArgs(
+    agreementId: bigint | string,
+    milestoneIndex: number
+  ): xdr.ScVal[] {
+    return [
+      this.encodeU64(agreementId),
+      nativeToScVal(milestoneIndex, { type: 'u32' }),
+    ];
+  }
+
+  /**
    * Prepares arguments for raise_dispute contract invocation:
    * raise_dispute(agreement_id: u64, milestone_idx: u32, caller: Address)
    */

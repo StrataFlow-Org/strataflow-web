@@ -64,4 +64,13 @@ test('Soroban ScVal Argument Serialization Unit Tests', async (t) => {
     );
     assert.strictEqual(args.length, 4);
   });
+  await t.test('builds valid reject_milestone ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildRejectMilestoneArgs(101n, 0, 'QmFeedbackHash');
+    assert.strictEqual(args.length, 3);
+  });
+
+  await t.test('builds valid get_milestone_rejection_count ScVal arguments', () => {
+    const args = SorobanTxPipeline.buildGetMilestoneRejectionCountArgs(101n, 0);
+    assert.strictEqual(args.length, 2);
+  });
 });
