@@ -27,6 +27,11 @@ import { SorobanTxPipeline, sorobanPipeline } from '../../../lib/soroban-tx';
 import { STELLAR_CONFIG } from '../../../lib/stellar';
 import { getExplorerTxUrl, getExplorerAccountUrl } from '../../../lib/stellar-network';
 import { apiClient } from '../../../lib/api-client';
+import {
+  loadAgreementWithFallback,
+  resolveActiveContractId,
+} from '../../../lib/onchain-agreement-reader';
+import { OnChainFallbackNotice } from '../../../components/OnChainFallbackNotice';
 import { DeliverableProofViewer } from '../../../components/DeliverableProofViewer';
 
 interface MilestoneDetail {
@@ -68,6 +73,7 @@ export default function AgreementDetailPage() {
   const { showSuccess, showError, showTransaction } = useToast();
 
   const [agreement, setAgreement] = useState<AgreementDetail | null>(null);
+  const [isOnChainFallback, setIsOnChainFallback] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<'MILESTONES' | 'TIMELINE' | 'ARBITRATION'>('MILESTONES');
 
@@ -90,19 +96,22 @@ export default function AgreementDetailPage() {
     setErrorMessage(null);
 
     try {
-      const res = await apiClient.get<AgreementDetail>(`/api/agreements/${onChainId}`);
-
-      if (res.success && res.data) {
-        setAgreement(res.data);
-      } else {
-        setAgreement(null);
-      }
+      const { data, isFallback } = await loadAgreementWithFallback<AgreementDetail>(
+        onChainId,
+        {
+          apiGet: (endpoint) => apiClient.get<AgreementDetail>(endpoint),
+          viewerAddress: address || undefined,
+        }
+      );
+      setAgreement(data);
+      setIsOnChainFallback(isFallback);
     } catch {
       setAgreement(null);
+      setIsOnChainFallback(false);
     } finally {
       setIsLoading(false);
     }
-  }, [onChainId]);
+  }, [onChainId, address]);
 
   useEffect(() => {
     fetchAgreement();
@@ -128,7 +137,7 @@ export default function AgreementDetailPage() {
     try {
       const sim = await sorobanPipeline.simulateTransaction(
         address,
-        STELLAR_CONFIG.contractId,
+        resolveActiveContractId(STELLAR_CONFIG.contractId),
         method,
         args
       );
@@ -347,6 +356,9 @@ export default function AgreementDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* On-Chain Read-Only Fallback Notice */}
+      {isOnChainFallback && <OnChainFallbackNotice />}
 
       {/* Success Notification */}
       {successTxHash && (
