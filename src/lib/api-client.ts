@@ -1,7 +1,9 @@
 import { getSessionToken, clearSessionToken } from './session';
 
+export const DEFAULT_API_BASE_URL = 'http://localhost:3001';
+
 export function getApiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  return process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_BASE_URL;
 }
 
 export interface ApiResponse<T = unknown> {
@@ -29,9 +31,15 @@ export async function apiRequest<T = unknown>(
   }
 
   try {
+    const signal =
+      options.signal ??
+      (typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+        ? AbortSignal.timeout(8000)
+        : undefined);
     const res = await fetch(url, {
       ...options,
       headers,
+      signal,
     });
 
     if (res.status === 401) {

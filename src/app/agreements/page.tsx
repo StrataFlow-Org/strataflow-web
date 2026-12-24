@@ -18,6 +18,8 @@ import { useWallet } from '../../context/WalletContext';
 import { truncateAddress } from '../../lib/stellar';
 import { formatCurrencyAmount, stroopsToXlm } from '../../lib/account-balance';
 import { apiClient } from '../../lib/api-client';
+import { onChainAgreementReader } from '../../lib/onchain-agreement-reader';
+import { OnChainFallbackNotice } from '../../components/OnChainFallbackNotice';
 
 export interface AgreementSummary {
   id: string;
@@ -52,6 +54,7 @@ export default function AgreementsPage() {
   const { address, isConnected, openWalletModal } = useWallet();
 
   const [agreements, setAgreements] = useState<AgreementSummary[]>([]);
+  const [isOnChainFallback, setIsOnChainFallback] = useState<boolean>(false);
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -77,28 +80,21 @@ export default function AgreementsPage() {
 
       if (res.success && Array.isArray(res.data)) {
         setAgreements(res.data);
+        setIsOnChainFallback(false);
       } else {
-        // Fallback default agreements for preview if backend is spinning up
-        setAgreements([
-          {
-            id: 'demo-1',
-            onChainId: '101',
-            title: 'Soroban Indexer & Webhook Service Integration',
-            clientAddress: 'GBBD47IF6LWK7P7MDEVTESTWINNINGTALKER2026COMMITS',
-            providerAddress: 'GCP777PROVIDERTESTNETWINNINGTALKER2026XYZ',
-            arbiterAddress: 'GAK777ARBITERTESTNETWINNINGTALKER2026XYZ',
-            tokenAddress: 'CDLZ73VU7Y4Z45ETK26QU62NDXQJ2277NY2Y57C2ZFU7SS7M6HWT7G4H',
-            totalAmount: '6000000000',
-            balance: '4000000000',
-            status: 'FUNDED',
-            deadline: new Date(Date.now() + 86400000 * 14).toISOString(),
-            milestones: [
-              { index: 0, description: 'Architecture & Spec', amount: '2000000000', status: 'APPROVED' },
-              { index: 1, description: 'Core Implementation', amount: '2000000000', status: 'SUBMITTED' },
-              { index: 2, description: 'Production Deployment', amount: '2000000000', status: 'PENDING' },
-            ],
-          },
-        ]);
+        const onChainList = await onChainAgreementReader.listAgreements({
+          limit: 50,
+          statusFilter,
+          roleFilter,
+          viewerAddress: address || undefined,
+        });
+        if (onChainList !== null) {
+          setAgreements(onChainList);
+          setIsOnChainFallback(true);
+        } else {
+          setAgreements([]);
+          setIsOnChainFallback(false);
+        }
       }
     } catch {
       // ignore
@@ -189,6 +185,9 @@ export default function AgreementsPage() {
           <span>New Escrow</span>
         </Link>
       </div>
+
+      {/* On-Chain Read-Only Fallback Notice */}
+      {isOnChainFallback && <OnChainFallbackNotice />}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col md:flex-row gap-4 mb-6">
