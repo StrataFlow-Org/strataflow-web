@@ -2,11 +2,10 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import {
-  isConnected as isFreighterConnected,
-  getPublicKey as getFreighterPublicKey,
-  getNetwork as getFreighterNetwork,
-  signTransaction as signFreighterTransaction,
-} from '@stellar/freighter-api';
+  connectFreighter,
+  signTransactionWithFreighter,
+  syncFreighterSession,
+} from '../lib/freighter-adapter';
 import { fetchAccountBalances, AccountBalances } from '../lib/account-balance';
 import { getActiveNetwork, StellarNetworkId } from '../lib/stellar-network';
 import { WalletModal } from '../components/WalletModal';
@@ -76,9 +75,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Check Freighter extension
-      const freighterAvailable = await isFreighterConnected();
-      if (!freighterAvailable && type === 'freighter') {
+      // Check Freighter extension & request access via Freighter API v6
+      const outcome = await connectFreighter();
+      if (outcome.status === 'unavailable' && type === 'freighter') {
         // Fallback to demo account with friendly alert
         alert('Freighter extension not detected. Switching to Testnet Demo wallet mode.');
         setAddress(DEMO_TESTNET_ADDRESS);
@@ -90,19 +89,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const pubKey = await getFreighterPublicKey();
-      if (!pubKey) {
-        throw new Error('Wallet connection cancelled or rejected by user');
+      if (outcome.status !== 'connected') {
+        throw new Error('Selected wallet extension is not connected');
       }
 
-      const detectedNet = await getFreighterNetwork();
-
-      setAddress(pubKey);
+      setAddress(outcome.address);
       setWalletType(type);
-      setWalletNetwork(detectedNet || 'TESTNET');
+      setWalletNetwork(outcome.network);
 
       localStorage.setItem(STORAGE_KEY_WALLET_TYPE, type);
-      localStorage.setItem(STORAGE_KEY_WALLET_ADDRESS, pubKey);
+      localStorage.setItem(STORAGE_KEY_WALLET_ADDRESS, outcome.address);
       setIsModalOpen(false);
     } catch (err: unknown) {
       console.error('Wallet connection error:', err);
@@ -131,6 +127,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setAddress(savedAddr);
       setWalletType(savedType);
       setWalletNetwork('TESTNET');
+      if (savedType === 'freighter') {
+        void syncFreighterSession(savedAddr).then((synced) => {
+          if (synced) {
+            setAddress(synced.address);
+            setWalletNetwork(synced.network);
+            localStorage.setItem(STORAGE_KEY_WALLET_ADDRESS, synced.address);
+          }
+        });
+      }
     }
   }, []);
 
@@ -147,15 +152,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       }
 
       const passphrase = opts?.networkPassphrase || activeNetConfig.passphrase;
-      const signed = await signFreighterTransaction(xdr, {
+      return signTransactionWithFreighter(xdr, {
         networkPassphrase: passphrase,
+        address,
       });
-
-      if (!signed) {
-        throw new Error('Transaction signing was rejected by user in Freighter');
-      }
-
-      return signed;
     },
     [address, walletType, activeNetConfig.passphrase]
   );
